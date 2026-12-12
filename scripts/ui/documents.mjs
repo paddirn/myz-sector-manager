@@ -29,8 +29,16 @@ export async function openDocument(doc,event,env=globalThis){
  if(doc.documentName&& !['Actor','Item','JournalEntry','JournalEntryPage','Scene'].includes(doc.documentName)){if(!doc.sheet?.render)throw new ReferenceError('unavailable','Document editor is unavailable.');return doc.sheet.render(true);}
  if(doc.documentName==='Scene'&&typeof doc.view==='function')return doc.view();
  // Use the native click contract: never Scene.activate, Macro.execute or show-to-players.
+ if(doc.documentName==='JournalEntryPage'){
+  const parent=checkDocument(doc.parent,'JournalEntry',env);
+  const sheet=parent.sheet;
+  if(typeof sheet?.render!=='function')throw new ReferenceError('unavailable','Parent Journal sheet is unavailable.');
+  const V2=env.foundry?.applications?.api?.ApplicationV2;
+  const result=await (typeof V2==='function'&&sheet instanceof V2?sheet.render({force:true,pageId:doc.id}):sheet.render(true,{pageId:doc.id}));
+  if(result===false)throw new ReferenceError('unavailable','Journal page opening was rejected.');
+  return result;
+ }
  if(typeof doc._onClickDocumentLink==='function')return doc._onClickDocumentLink(event);
- if(doc.documentName==='JournalEntryPage'&&doc.parent?.sheet?.render)return doc.parent.sheet.render(true,{pageId:doc.id});
  if(doc.sheet?.render)return doc.sheet.render(true);
  throw new ReferenceError('unavailable','Document view is unavailable.');
 }

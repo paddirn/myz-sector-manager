@@ -850,7 +850,7 @@ class SectorManager extends foundry.applications.api.ApplicationV2 {
   }
   async openReference(zone,event){
     if(!game.user.isGM)return;
-    try{const uuid=zone.querySelector('input').value.trim();if(!uuid)return;const doc=await requireDocument(uuid,zone.dataset?.type||'',globalThis);if(zone.querySelector('input').value.trim()===uuid&&currentReferenceNode(this,zone))await openDocument(doc,event,globalThis);}catch{ui.notifications.error('Unable to open reference: document could not be found or is inaccessible/invalid.');}
+    try{const uuid=zone.querySelector('input').value.trim();if(!uuid)return;const doc=await requireDocument(uuid,zone.dataset?.type||'',globalThis);if(zone.querySelector('input').value.trim()===uuid&&currentReferenceNode(this,zone))await openDocument(doc,event,globalThis);}catch(error){console.error('MYZ Sector Manager: reference opening failed',error);ui.notifications.error(`Unable to open reference: ${error.state?error.message:'Document view failed. See the GM console for details.'}`);}
   }
   async randomizeSector(){
     if(!game.user.isGM||isAuthored(this.data)||this.changingType||this.randomizing)return;
