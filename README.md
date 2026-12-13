@@ -809,3 +809,9 @@ Click **Minimize** to collapse the window, then **Restore** to reopen it; native
 title-bar double-click restoration also works. Ordinary rerenders are deferred
 while minimized and applied after restoration, preserving unsaved editor state.
 See [the root cause, regression coverage and live checklist](docs/minimize-fix.md).
+
+### Journal page references (0.1.65)
+
+Opening a Journal page reference now opens the parent Journal directly to the
+selected page. The Sector Manager distinguishes missing or inaccessible
+references from errors that occur while opening a sheet.
