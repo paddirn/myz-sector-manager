@@ -20,8 +20,12 @@ test('only concurrent reads coalesce; permissions, failures, renames and deletio
  env.fromUuid=async()=>{calls++;return doc;};doc.name='Updated';assert.equal((await requireDocument('Actor.one','Actor',env)).name,'Updated');doc.testUserPermission=()=>false;assert.equal((await resolveDocument('Actor.one','Actor',env)).state,'inaccessible');doc=null;assert.equal((await resolveDocument('Actor.one','Actor',env)).state,'missing');assert.equal(calls,4);
 });
 test('opening preserves native document behavior and never executes Macros or activates Scenes',async()=>{
- const seen=[],env={game:{user:{}}};for(const type of ['Actor','Item','JournalEntry','JournalEntryPage','Scene'])await openDocument({documentName:type,_onClickDocumentLink:()=>seen.push(type),activate:()=>assert.fail('no global activation')},{},env);
- await openDocument({documentName:'Macro',execute:()=>assert.fail('must not execute'),_onClickDocumentLink:()=>assert.fail('no Macro click execution'),sheet:{render:flag=>{assert.equal(flag,true);seen.push('Macro editor');}}},{},env);assert.equal(seen.length,6);
+ const seen=[],env={game:{user:{}}};for(const type of ['Actor','Item','JournalEntry','Scene'])await openDocument({documentName:type,_onClickDocumentLink:()=>seen.push(type),activate:()=>assert.fail('no global activation')},{},env);
+ const parent={documentName:'JournalEntry',sheet:{render:(force,{pageId})=>{
+  assert.equal(force,true);assert.equal(pageId,'p');seen.push('JournalEntryPage');
+ }}};
+ await openDocument({documentName:'JournalEntryPage',id:'p',parent},{},env);
+ await openDocument({documentName:'Macro',execute:()=>assert.fail('must not execute'),_onClickDocumentLink:()=>assert.fail('no Macro click execution'),sheet:{render:flag=>{assert.equal(flag,true);seen.push('Macro editor');}}},{},env);assert.deepEqual(seen,['Actor','Item','JournalEntry','Scene','JournalEntryPage','Macro editor']);
  await openDocument({documentName:'RollTable',_onClickDocumentLink:()=>assert.fail('no rolling from View'),roll:()=>assert.fail('no roll'),sheet:{render:()=>{}}},{},env);
  let viewed=0;await openDocument({documentName:'Scene',view:()=>viewed++,activate:()=>assert.fail('must not activate'),_onClickDocumentLink:()=>assert.fail('use GM-local view')},{},env);assert.equal(viewed,1);
  await assert.rejects(openDocument({documentName:'Actor',testUserPermission:()=>false,_onClickDocumentLink:()=>assert.fail()},{},env),/inaccessible/);
