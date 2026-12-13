@@ -44,7 +44,7 @@ test('every relative runtime import is included in the installable package',()=>
   for(const file of manifest.esmodules){
     const code=fs.readFileSync(path.join(root,file),'utf8');
     for(const match of code.matchAll(/from ['"](\.[^'"]+)['"]/g)){
-      const imported=path.relative(root,path.resolve(root,path.dirname(file),match[1]));
+      const imported=path.relative(root,path.resolve(root,path.dirname(file),match[1])).split(path.sep).join('/');
       assert(packed.has(imported),`${file} imports ${imported} but it is missing from the release package`);
     }
   }

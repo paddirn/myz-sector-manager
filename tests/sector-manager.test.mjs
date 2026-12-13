@@ -289,7 +289,17 @@ test('Consumables defaults and transition-based collapse preserve manual overrid
 test('Locations accept Scene, Journal Entry and Page drops and preserve native page opening',async()=>{
   const {app,documents}=fixture();app.capture=()=>{};app.renderReference=async()=>{};const input={value:''},zone={dataset:{type:'Scene|JournalEntry|JournalEntryPage'},querySelector:()=>input};
   for(const [uuid,type] of [['Scene.a','Scene'],['JournalEntry.j','JournalEntry'],['JournalEntry.j.JournalEntryPage.p','JournalEntryPage']]){
-    let opened=0;documents.set(uuid,{uuid,documentName:type,_onClickDocumentLink:async()=>opened++});await app.dropReference({payload:{uuid},preventDefault(){},stopPropagation(){}},zone);assert.equal(input.value,uuid);await app.openReference(zone);assert.equal(opened,1);
+    const calls=[];
+    const doc={uuid,documentName:type,_onClickDocumentLink:()=>calls.push('click')};
+    if(type==='JournalEntryPage'){
+      doc.id='p';
+      doc.parent={documentName:'JournalEntry',uuid:'JournalEntry.j',sheet:{render:(...args)=>calls.push(args)}};
+    }
+    documents.set(uuid,doc);
+    await app.dropReference({payload:{uuid},preventDefault(){},stopPropagation(){}},zone);
+    assert.equal(input.value,uuid);
+    await app.openReference(zone);
+    assert.deepEqual(calls,type==='JournalEntryPage'?[[true,{pageId:'p'}]]:['click']);
   }
 });
 

@@ -103,13 +103,24 @@ test('automatic travel repeats independently of a consumed once-only Macro and w
  f.sector.effects=[];f.token.x=500;await dispatcher.updated(f.token,{x:500});f.probabilities.push(12,1);f.token.x=0;await dispatcher.updated(f.token,{x:0});assert.equal(executions,1);assert.equal(f.reports.length,3);
 });
 
-test('native reports queue weather-only then encounter-only; Close and X release processing and retain both history records',async()=>{
+test('native reports queue weather-only then encounter-only; Close and X release processing and retain both history records',async t=>{
+ // Equal timestamps can put the pending report first when history is pruned.
+ t.mock.method(Date,'now',()=>1700000000000);
  const f=travelFixture(),dialogs=[];await f.service.setWeather('Clear');f.weatherResults[0]='Fog';f.probabilities.push(1,12,12,1);
  f.env.foundry.applications.api.DialogV2.wait=options=>new Promise(resolve=>{dialogs.push({options,resolve});options.render(null,{});});f.service.report=event=>showTravelReport(event,f.service,f.env);
- let completed=0;const first=f.service.onEntry(f.context()).then(()=>completed++),second=f.service.onEntry(f.context()).then(()=>completed++);
- await new Promise(resolve=>setImmediate(resolve));assert.equal(dialogs.length,1);assert.equal(completed,0);assert.match(dialogs[0].options.content,/Weather Change/);assert(!dialogs[0].options.content.includes('Random Encounter'));assert.equal(f.state().history[0].pending,true);assert.equal(f.state().processed.length,1);
- dialogs[0].resolve(dialogs[0].options.buttons[0].callback());await first;await new Promise(resolve=>setImmediate(resolve));assert.equal(dialogs.length,2);assert.equal(completed,1);assert.match(dialogs[1].options.content,/Random Encounter/);assert(!dialogs[1].options.content.includes('Weather Change'));assert.equal(f.state().history[0].pending,false);
- dialogs[1].resolve(dialogs[1].options.close());await second;assert.equal(completed,2);assert.equal(f.state().history.length,2);assert(f.state().history.every(event=>!event.pending));assert.equal(f.service.activeDialog,null);
+ const weather=f.context(),encounter=f.context();
+ const pendingFor=entry=>f.state().history.find(event=>event.id===entry.entryId)?.pending;
+ let completed=0;
+ const first=f.service.onEntry(weather).then(()=>completed++);
+ const second=f.service.onEntry(encounter).then(()=>completed++);
+ await new Promise(resolve=>setImmediate(resolve));assert.equal(dialogs.length,1);assert.equal(completed,0);assert.match(dialogs[0].options.content,/Weather Change/);assert(!dialogs[0].options.content.includes('Random Encounter'));assert.equal(pendingFor(weather),true);assert.equal(f.state().processed.length,1);
+ dialogs[0].resolve(dialogs[0].options.buttons[0].callback());await first;await new Promise(resolve=>setImmediate(resolve));assert.equal(dialogs.length,2);assert.equal(completed,1);assert.match(dialogs[1].options.content,/Random Encounter/);assert(!dialogs[1].options.content.includes('Weather Change'));
+ assert.equal(pendingFor(weather),false);
+ assert.equal(pendingFor(encounter),true);
+ dialogs[1].resolve(dialogs[1].options.close());await second;assert.equal(completed,2);assert.equal(f.state().history.length,2);
+ assert.equal(pendingFor(weather),false);
+ assert.equal(pendingFor(encounter),false);
+ assert.equal(f.service.activeDialog,null);
 });
 test('campaign integration receives actual persisted outcomes before reporting, but never previews, no-events, or duplicates',async()=>{const f=travelFixture(),logged=[];f.service.onTriggered=async e=>logged.push(structuredClone(e));const initial=f.context();await f.service.onEntry(initial);assert.equal(logged.length,0);f.probabilities.push(12,1);const context={...f.context(),campaignVisit:{sessionId:'session',visitId:'visit'},entryAt:Date.now()};await f.service.onEntry(context);assert.equal(logged.length,1);assert.deepEqual(logged[0].campaignVisit,context.campaignVisit);assert.equal(logged[0].sceneId,f.group.sceneId);assert.equal(logged[0].tokenId,f.token.id);await f.service.onEntry(context);assert.equal(logged.length,1);await f.service.test(f.context(),{kind:'encounter',persist:true});assert.equal(logged.length,1);});
 test('campaign write failure warns without suppressing Travel Event report or history',async()=>{const f=travelFixture();f.service.onTriggered=async()=>{throw Error('Campaign write failed');};await f.service.onEntry(f.context());f.probabilities.push(12,1);await f.service.onEntry(f.context());assert.equal(f.reports.length,1);assert.equal(f.state().history.length,1);assert(f.errors.some(e=>String(e).includes('Campaign write failed')));});
